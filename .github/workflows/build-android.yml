@@ -1,4 +1,3 @@
-
 name: GLOBEEX - Extrair ZIP e compilar APK
 
 on:
@@ -33,7 +32,6 @@ jobs:
           set -Eeuo pipefail
 
           ZIP_FILE="${INPUT_ZIP:-}"
-
           if [[ -z "$ZIP_FILE" ]]; then
             ZIP_FILE="$(find . -maxdepth 1 -type f -iname '*.zip' -printf '%f\n' | sort | head -n 1)"
           fi
@@ -47,21 +45,18 @@ jobs:
           unzip -q -o "$ZIP_FILE" -d /tmp/globeex-extract
 
           ROOT="/tmp/globeex-extract"
-
           if [[ ! -f "$ROOT/pubspec.yaml" ]]; then
             FOUND="$(find "$ROOT" -mindepth 2 -maxdepth 5 -name pubspec.yaml -print -quit)"
             if [[ -z "$FOUND" ]]; then
-              echo "ERRO: pubspec.yaml nao encontrado."
+              echo "ERRO: pubspec.yaml nao encontrado no ZIP."
               exit 1
             fi
             ROOT="$(dirname "$FOUND")"
           fi
 
           cp -a "$ROOT"/. "$GITHUB_WORKSPACE"/
-
           test -f pubspec.yaml
           test -f lib/main.dart
-
           echo "Projeto extraido na raiz."
 
       - name: Preparar Java
@@ -76,24 +71,30 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Instalar dependencias
-        run: flutter pub get
-
-      - name: Corrigir avisos conhecidos
+      - name: Instalar dependencias e migrar Material UI
         shell: bash
         run: |
           set -Eeuo pipefail
+          flutter --version
+          flutter pub get
+          flutter pub add material_ui
+          dart fix --apply --code=migrate_design_widgets
 
+      - name: Corrigir avisos do codigo
+        shell: bash
+        run: |
+          set -Eeuo pipefail
           python3 - <<'PY'
           from pathlib import Path
 
-          file = Path("lib/main.dart")
-          code = file.read_text()
+          path = Path("lib/main.dart")
+          if not path.is_file():
+              raise SystemExit("ERRO: lib/main.dart nao encontrado.")
 
+          code = path.read_text()
           code = code.replace("import 'dart:async';\n", "")
           code = code.replace(".withOpacity(", ".withValues(alpha: ")
-
-          file.write_text(code)
+          path.write_text(code)
           PY
 
       - name: Formatar codigo
@@ -106,6 +107,7 @@ jobs:
         run: flutter build apk --release
 
       - name: Verificar APK
+        shell: bash
         run: |
           set -Eeuo pipefail
           APK="build/app/outputs/flutter-apk/app-release.apk"
