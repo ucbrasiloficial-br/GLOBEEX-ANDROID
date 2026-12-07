@@ -30,17 +30,18 @@ jobs:
           INPUT_ZIP: ${{ github.event.inputs.zip_file }}
         run: |
           set -Eeuo pipefail
-
           ZIP_FILE="${INPUT_ZIP:-}"
+
           if [[ -z "$ZIP_FILE" ]]; then
-            ZIP_FILE="$(find . -maxdepth 1 -type f -iname '*.zip' -printf '%f\n' | sort | head -n 1)"
+            ZIP_FILE="$(find . -maxdepth 1 -type f -iname '*.zip' -printf '%f\\n' | sort | head -n 1)"
           fi
 
           if [[ -z "$ZIP_FILE" || ! -f "$ZIP_FILE" ]]; then
-            echo "ERRO: ZIP nao encontrado na raiz."
+            echo "ERRO: ZIP nao encontrado na raiz do repositorio."
             exit 1
           fi
 
+          echo "ZIP selecionado: $ZIP_FILE"
           mkdir -p /tmp/globeex-extract
           unzip -q -o "$ZIP_FILE" -d /tmp/globeex-extract
 
@@ -48,7 +49,7 @@ jobs:
           if [[ ! -f "$ROOT/pubspec.yaml" ]]; then
             FOUND="$(find "$ROOT" -mindepth 2 -maxdepth 5 -name pubspec.yaml -print -quit)"
             if [[ -z "$FOUND" ]]; then
-              echo "ERRO: pubspec.yaml nao encontrado no ZIP."
+              echo "ERRO: pubspec.yaml nao encontrado dentro do ZIP."
               exit 1
             fi
             ROOT="$(dirname "$FOUND")"
@@ -71,39 +72,46 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Instalar dependencias e migrar Material UI
+      - name: Gerar plataforma Android obrigatoria
         shell: bash
         run: |
           set -Eeuo pipefail
-          flutter --version
-          flutter pub get
-          flutter pub add material_ui
-          dart fix --apply --code=migrate_design_widgets
+          echo "Diretorio do projeto: $PWD"
+          test -f pubspec.yaml
+          test -f lib/main.dart
 
-      - name: Corrigir avisos do codigo
+          # O ZIP-base nao inclui a pasta android. Gere os arquivos nativos
+          # antes de qualquer comando de build.
+          if [[ ! -f android/app/build.gradle && ! -f android/app/build.gradle.kts ]]; then
+            rm -rf android
+            flutter create --platforms=android --org com.globeex --project-name globeex .
+          fi
+
+          echo "Arquivos Android gerados:"
+          find android -maxdepth 4 -type f -print | sort
+
+          # Flutter 3.50.2 neste runner procura o arquivo Groovy tradicional.
+          if [[ ! -f android/app/build.gradle ]]; then
+            echo "ERRO: android/app/build.gradle nao foi criado."
+            echo "O template gerou estes arquivos Gradle:"
+            find android -type f \\( -name 'build.gradle' -o -name 'build.gradle.kts' \\) -print
+            exit 1
+          fi
+
+      - name: Instalar dependencias
+        run: flutter pub get
+
+      - name: Formatar e analisar
         shell: bash
         run: |
           set -Eeuo pipefail
-          python3 - <<'PY'
-          from pathlib import Path
+          dart format lib
+          flutter analyze --no-pub
 
-          path = Path("lib/main.dart")
-          if not path.is_file():
-              raise SystemExit("ERRO: lib/main.dart nao encontrado.")
+      - name: Limpar build anterior
+        run: flutter clean
 
-          code = path.read_text()
-          code = code.replace("import 'dart:async';\n", "")
-          code = code.replace(".withOpacity(", ".withValues(alpha: ")
-          path.write_text(code)
-          PY
-
-      - name: Formatar codigo
-        run: dart format lib
-
-      - name: Analisar projeto
-        run: flutter analyze --no-pub
-
-      - name: Gerar APK Android
+      - name: Compilar APK Release
         run: flutter build apk --release
 
       - name: Verificar APK
@@ -111,7 +119,10 @@ jobs:
         run: |
           set -Eeuo pipefail
           APK="build/app/outputs/flutter-apk/app-release.apk"
-          test -s "$APK"
+          if [[ ! -s "$APK" ]]; then
+            echo "ERRO: APK nao foi gerado."
+            exit 1
+          fi
           ls -lh "$APK"
 
       - name: Publicar APK
