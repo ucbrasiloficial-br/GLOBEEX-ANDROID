@@ -1,0 +1,82 @@
+name: GLOBEEX - Extrair ZIP e compilar APK
+
+on:
+  push:
+    paths:
+      - '**.zip'
+      - '.github/workflows/build-android.yml'
+  workflow_dispatch:
+    inputs:
+      zip_file:
+        description: 'Nome do ZIP na raiz (opcional; vazio seleciona o primeiro ZIP)'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Baixar repositório
+        uses: actions/checkout@v4
+
+      - name: Localizar e extrair ZIP na raiz
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          ZIP_FILE="${{ github.event.inputs.zip_file }}"
+          if [[ -z "$ZIP_FILE" || "$ZIP_FILE" == "null" ]]; then
+            ZIP_FILE="$(find . -maxdepth 1 -type f -iname '*.zip' -printf '%f\n' | sort | head -n 1)"
+          fi
+          if [[ -z "$ZIP_FILE" || ! -f "$ZIP_FILE" ]]; then
+            echo 'ERRO: envie o ZIP do projeto para a raiz do repositório.'
+            exit 1
+          fi
+          echo "ZIP selecionado: $ZIP_FILE"
+          mkdir -p /tmp/globeex-extract
+          unzip -q -o "$ZIP_FILE" -d /tmp/globeex-extract
+          ROOT="/tmp/globeex-extract"
+          if [[ ! -f "$ROOT/pubspec.yaml" ]]; then
+            FOUND="$(find "$ROOT" -mindepth 2 -maxdepth 4 -name pubspec.yaml -print -quit)"
+            if [[ -z "$FOUND" ]]; then echo 'ERRO: pubspec.yaml não encontrado no ZIP.'; exit 1; fi
+            ROOT="$(dirname "$FOUND")"
+          fi
+          cp -a "$ROOT"/. "$GITHUB_WORKSPACE"/
+          test -f pubspec.yaml
+          test -f lib/main.dart
+          echo 'Projeto extraído diretamente na raiz.'
+
+      - name: Preparar Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Instalar Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Validar projeto e dependências
+        run: |
+          set -Eeuo pipefail
+          flutter --version
+          flutter pub get
+          dart format lib
+          flutter analyze --no-pub
+
+      - name: Gerar APK Android
+        run: flutter build apk --release
+
+      - name: Publicar APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: GLOBEEX-ANDROID-APK
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 14
+          
