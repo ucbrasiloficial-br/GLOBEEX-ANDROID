@@ -1,277 +1,84 @@
-
-name: GLOBEEX - Extrair ZIP e compilar APK
+name: Compilar APK Android GLOBEEX
 
 on:
   push:
-    paths:
-      - '*.zip'
-      - '**/*.zip'
-      - '.github/workflows/build-android.yml'
-
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
   workflow_dispatch:
-    inputs:
-      zip_file:
-        description: 'Nome ou caminho do ZIP (opcional)'
-        required: false
-        type: string
-
-permissions:
-  contents: read
 
 jobs:
   build:
-    name: Construir GLOBEEX Android
     runs-on: ubuntu-latest
-    timeout-minutes: 60
 
     steps:
-      # 1. Baixar repositorio
       - name: Baixar repositorio
         uses: actions/checkout@v4
 
-      # 2. Localizar e extrair ZIP
-      - name: Localizar e extrair ZIP
+      - name: Extrair pacote GLOBEEX-ANDROID na raiz se necessario
         shell: bash
-        env:
-          INPUT_ZIP: ${{ inputs.zip_file }}
         run: |
-          set -Eeuo pipefail
-
-          echo "=================================="
-          echo "LOCALIZANDO PROJETO GLOBEEX"
-          echo "=================================="
-
-          python3 - <<'PY'
-          import os
-          import shutil
-          import zipfile
-          from pathlib import Path
-
-          workspace = Path(os.environ["GITHUB_WORKSPACE"]).resolve()
-          requested = os.environ.get("INPUT_ZIP", "").strip()
-
-          if requested:
-              candidate = workspace / requested
-              if not candidate.is_file():
-                  matches = [
-                      p for p in workspace.rglob("*")
-                      if p.is_file()
-                      and p.name.lower() == Path(requested).name.lower()
-                      and ".git" not in p.parts
-                  ]
-                  if not matches:
-                      raise SystemExit(
-                          f"ERRO: ZIP solicitado nao encontrado: {requested}"
-                      )
-                  candidate = matches[0]
-          else:
-              matches = sorted(
-                  p for p in workspace.rglob("*")
-                  if p.is_file()
-                  and p.suffix.lower() == ".zip"
-                  and ".git" not in p.parts
-              )
-              if not matches:
-                  raise SystemExit(
-                      "ERRO: nenhum ZIP encontrado no repositorio."
-                  )
-              candidate = matches[0]
-
-          print(f"ZIP selecionado: {candidate.relative_to(workspace)}")
-
-          extract_dir = Path("/tmp/globeex-extract")
-          shutil.rmtree(extract_dir, ignore_errors=True)
-          extract_dir.mkdir(parents=True)
-
-          with zipfile.ZipFile(candidate) as archive:
-              for item in archive.infolist():
-                  target = (extract_dir / item.filename).resolve()
-                  if not target.is_relative_to(extract_dir.resolve()):
-                      raise SystemExit(
-                          f"ERRO: caminho inseguro no ZIP: {item.filename}"
-                      )
-              archive.extractall(extract_dir)
-
-          manifests = list(extract_dir.rglob("pubspec.yaml"))
-          if not manifests:
-              raise SystemExit(
-                  "ERRO: pubspec.yaml nao encontrado dentro do ZIP."
-              )
-
-          # Seleciona a pasta Flutter que tambem possui lib/main.dart.
-          roots = [
-              p.parent for p in manifests
-              if (p.parent / "lib" / "main.dart").is_file()
-          ]
-
-          if not roots:
-              raise SystemExit(
-                  "ERRO: nao encontrei pubspec.yaml junto com lib/main.dart."
-              )
-
-          roots.sort(key=lambda p: len(p.parts))
-          project = roots[0]
-
-          print(f"Raiz Flutter encontrada: {project}")
-
-          for item in project.iterdir():
-              destination = workspace / item.name
-              if item.is_dir():
-                  shutil.copytree(
-                      item, destination, dirs_exist_ok=True
-                  )
-              else:
-                  shutil.copy2(item, destination)
-
-          if not (workspace / "pubspec.yaml").is_file():
-              raise SystemExit("ERRO: pubspec.yaml nao chegou a raiz.")
-          if not (workspace / "lib" / "main.dart").is_file():
-              raise SystemExit("ERRO: lib/main.dart nao chegou a raiz.")
-
-          print("Projeto extraido diretamente na raiz.")
-          PY
-
-          echo "Arquivos principais:"
-          ls -la
+          shopt -s nullglob
+          if [ ! -f "pubspec.yaml" ]; then
+            zips=(GLOBEEX-ANDROID*.zip)
+            if [ ${#zips[@]} -gt 0 ]; then
+              ultimo_zip=$(ls -t "${zips[@]}" | head -n 1)
+              echo "Extraindo $ultimo_zip na raiz do repositorio..."
+              unzip -o "$ultimo_zip" -d .tmp_extract
+              if [ -f ".tmp_extract/GLOBEEX-ANDROID/pubspec.yaml" ]; then
+                cp -rn .tmp_extract/GLOBEEX-ANDROID/* .
+                cp -rn .tmp_extract/GLOBEEX-ANDROID/.github . 2>/dev/null || true
+                cp -rn .tmp_extract/GLOBEEX-ANDROID/.gitignore . 2>/dev/null || true
+              elif [ -f ".tmp_extract/pubspec.yaml" ]; then
+                cp -rn .tmp_extract/* .
+                cp -rn .tmp_extract/.github . 2>/dev/null || true
+                cp -rn .tmp_extract/.gitignore . 2>/dev/null || true
+              fi
+              rm -rf .tmp_extract
+            fi
+          fi
           test -f pubspec.yaml
           test -f lib/main.dart
 
-      # 3. Java
-      - name: Preparar Java
+      - name: Configurar Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      # 4. Flutter
-      - name: Instalar Flutter
+      - name: Configurar Flutter 3.50.2
         uses: subosito/flutter-action@v2
         with:
-          channel: stable
+          flutter-version: '3.50.2'
+          channel: 'stable'
           cache: true
 
-      # 5. Verificar ambiente
-      - name: Verificar ambiente
-        run: |
-          set -Eeuo pipefail
-          flutter --version
-          dart --version
-          java -version
-
-      # 6. Gerar estrutura Android
-      - name: Gerar plataforma Android
+      - name: Garantir estrutura Android
         shell: bash
         run: |
-          set -Eeuo pipefail
-
-          echo "Preparando estrutura Android..."
-
-          test -f pubspec.yaml
-          test -f lib/main.dart
-
-          # O projeto-base pode nao conter a plataforma Android.
-          # Geramos uma estrutura limpa para evitar Gradle incompleto.
-          rm -rf android
-
-          flutter create \
-            --platforms=android \
-            --org br.com.globeex \
-            --project-name globeex \
-            .
-
-          echo "Conferindo arquivos Gradle..."
-
-          find android -maxdepth 4 -type f \
-            \( -name 'build.gradle' -o -name 'build.gradle.kts' \) \
-            -print
-
-          if [[ ! -f android/app/build.gradle && \
-                ! -f android/app/build.gradle.kts ]]; then
-            echo "::error::Arquivo Gradle do modulo Android nao foi criado."
-            find android -maxdepth 5 -type f -print
-            exit 1
+          if [ ! -d "android" ]; then
+            flutter create --platforms=android --project-name globeex_android .
           fi
 
-          test -f android/settings.gradle || \
-          test -f android/settings.gradle.kts
-
-          echo "Estrutura Android verificada."
-
-      # 7. Dependencias
-      - name: Instalar dependencias
+      - name: Instalar dependencias, formatar, analisar e compilar APK
         shell: bash
         run: |
-          set -Eeuo pipefail
           flutter pub get
+          dart format --output=none --set-exit-if-changed .
+          flutter analyze --no-pub
+          flutter clean
+          flutter build apk --release
 
-      # 8. Corrigir codigo conhecido
-      - name: Corrigir compatibilidade Flutter
+      - name: Verificar APK gerado
         shell: bash
         run: |
-          set -Eeuo pipefail
+          test -f build/app/outputs/flutter-apk/app-release.apk
+          ls -lh build/app/outputs/flutter-apk/app-release.apk
 
-          python3 - <<'PY'
-          from pathlib import Path
-
-          path = Path("lib/main.dart")
-          code = path.read_text()
-
-          code = code.replace(
-              "import 'dart:async';\n", ""
-          )
-
-          code = code.replace(
-              "import 'package:flutter/material.dart';",
-              "import 'package:material_ui/material_ui.dart';"
-          )
-
-          code = code.replace(
-              ".withOpacity(",
-              ".withValues(alpha: "
-          )
-
-          path.write_text(code)
-          PY
-
-          flutter pub get
-
-      # 9. Formatar
-      - name: Formatar codigo
-        run: dart format lib
-
-      # 10. Analisar
-      - name: Analisar projeto
-        run: flutter analyze --no-pub
-
-      # 11. Limpar
-      - name: Limpar compilacoes anteriores
-        run: flutter clean
-
-      # 12. Compilar
-      - name: Compilar APK Release
-        run: flutter build apk --release
-
-      # 13. Verificar resultado
-      - name: Verificar APK
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-
-          APK="build/app/outputs/flutter-apk/app-release.apk"
-
-          if [[ ! -s "$APK" ]]; then
-            echo "::error::APK nao foi gerado."
-            exit 1
-          fi
-
-          echo "APK gerado:"
-          ls -lh "$APK"
-
-      # 14. Publicar
-      - name: Publicar APK
+      - name: Publicar APK como artifact
         uses: actions/upload-artifact@v4
         with:
-          name: GLOBEEX-ANDROID-APK
+          name: GLOBEEX-release-apk
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
-          retention-days: 14
+          
