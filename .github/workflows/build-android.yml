@@ -1,3 +1,4 @@
+
 name: GLOBEEX - Extrair ZIP e compilar APK
 
 on:
@@ -8,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       zip_file:
-        description: 'Nome do ZIP na raiz (opcional; vazio seleciona o primeiro ZIP)'
+        description: 'Nome do ZIP na raiz (opcional)'
         required: false
         type: string
 
@@ -19,35 +20,49 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+
     steps:
-      - name: Baixar repositório
+      - name: Baixar repositorio
         uses: actions/checkout@v4
 
       - name: Localizar e extrair ZIP na raiz
         shell: bash
+        env:
+          INPUT_ZIP: ${{ github.event.inputs.zip_file }}
         run: |
           set -Eeuo pipefail
-          ZIP_FILE="${{ github.event.inputs.zip_file }}"
-          if [[ -z "$ZIP_FILE" || "$ZIP_FILE" == "null" ]]; then
+
+          ZIP_FILE="${INPUT_ZIP:-}"
+
+          if [[ -z "$ZIP_FILE" ]]; then
             ZIP_FILE="$(find . -maxdepth 1 -type f -iname '*.zip' -printf '%f\n' | sort | head -n 1)"
           fi
+
           if [[ -z "$ZIP_FILE" || ! -f "$ZIP_FILE" ]]; then
-            echo 'ERRO: envie o ZIP do projeto para a raiz do repositório.'
+            echo "ERRO: ZIP nao encontrado na raiz."
             exit 1
           fi
-          echo "ZIP selecionado: $ZIP_FILE"
+
           mkdir -p /tmp/globeex-extract
           unzip -q -o "$ZIP_FILE" -d /tmp/globeex-extract
+
           ROOT="/tmp/globeex-extract"
+
           if [[ ! -f "$ROOT/pubspec.yaml" ]]; then
-            FOUND="$(find "$ROOT" -mindepth 2 -maxdepth 4 -name pubspec.yaml -print -quit)"
-            if [[ -z "$FOUND" ]]; then echo 'ERRO: pubspec.yaml não encontrado no ZIP.'; exit 1; fi
+            FOUND="$(find "$ROOT" -mindepth 2 -maxdepth 5 -name pubspec.yaml -print -quit)"
+            if [[ -z "$FOUND" ]]; then
+              echo "ERRO: pubspec.yaml nao encontrado."
+              exit 1
+            fi
             ROOT="$(dirname "$FOUND")"
           fi
+
           cp -a "$ROOT"/. "$GITHUB_WORKSPACE"/
+
           test -f pubspec.yaml
           test -f lib/main.dart
-          echo 'Projeto extraído diretamente na raiz.'
+
+          echo "Projeto extraido na raiz."
 
       - name: Preparar Java
         uses: actions/setup-java@v4
@@ -61,16 +76,41 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Validar projeto e dependências
+      - name: Instalar dependencias
+        run: flutter pub get
+
+      - name: Corrigir avisos conhecidos
+        shell: bash
         run: |
           set -Eeuo pipefail
-          flutter --version
-          flutter pub get
-          dart format lib
-          flutter analyze --no-pub
+
+          python3 - <<'PY'
+          from pathlib import Path
+
+          file = Path("lib/main.dart")
+          code = file.read_text()
+
+          code = code.replace("import 'dart:async';\n", "")
+          code = code.replace(".withOpacity(", ".withValues(alpha: ")
+
+          file.write_text(code)
+          PY
+
+      - name: Formatar codigo
+        run: dart format lib
+
+      - name: Analisar projeto
+        run: flutter analyze --no-pub
 
       - name: Gerar APK Android
         run: flutter build apk --release
+
+      - name: Verificar APK
+        run: |
+          set -Eeuo pipefail
+          APK="build/app/outputs/flutter-apk/app-release.apk"
+          test -s "$APK"
+          ls -lh "$APK"
 
       - name: Publicar APK
         uses: actions/upload-artifact@v4
@@ -79,4 +119,3 @@ jobs:
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
           retention-days: 14
-          
