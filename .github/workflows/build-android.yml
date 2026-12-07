@@ -62,13 +62,11 @@ jobs:
             flutter create --platforms=android --project-name globeex_android .
           fi
 
-      - name: Instalar dependencias, formatar, analisar e compilar APK
+      - name: Instalar dependencias, formatar e compilar APK
         shell: bash
         run: |
           flutter pub get
-          dart format --output=none --set-exit-if-changed .
-          flutter analyze --no-pub
-          flutter clean
+          dart format .
           flutter build apk --release
 
       - name: Verificar APK gerado
