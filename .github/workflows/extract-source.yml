@@ -2,6 +2,11 @@ name: Extrair código-fonte GLOBEEX para a raiz
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'GLOBEEX-ANDROID.zip'
+      - '.github/workflows/extract-source.yml'
 
 permissions:
   contents: write
