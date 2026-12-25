@@ -454,7 +454,7 @@ class TelaAberturaGlobeex extends StatefulWidget {
 
 class _TelaAberturaGlobeexState extends State<TelaAberturaGlobeex>
     with TickerProviderStateMixin {
-  static const Duration duracaoTotal = Duration(seconds: 7);
+  static const Duration duracaoTotal = Duration(seconds: 9);
 
   late final AnimationController _controladorOrbita;
   late final AnimationController _controladorPulso;
@@ -775,19 +775,41 @@ class _PintorCarregamentoPremium extends CustomPainter {
   }
 }
 
-class TelaBoasVindasGlobeex extends StatelessWidget {
+class TelaBoasVindasGlobeex extends StatefulWidget {
   const TelaBoasVindasGlobeex({super.key});
 
-  void _entrar(BuildContext context, {required bool comoGoogle}) {
+  @override
+  State<TelaBoasVindasGlobeex> createState() => _TelaBoasVindasGlobeexState();
+}
+
+class _TelaBoasVindasGlobeexState extends State<TelaBoasVindasGlobeex> {
+  final _emailController = TextEditingController();
+  final _senhaController = TextEditingController();
+  bool _mostrarSenha = false;
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _senhaController.dispose();
+    super.dispose();
+  }
+
+  void _entrar({bool visitante = false}) {
+    final email = _emailController.text.trim();
+    final senha = _senhaController.text;
+    if (!visitante && (email.isEmpty || !email.contains('@') || senha.length < 6)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Informe um e-mail válido e uma senha com pelo menos 6 caracteres.')),
+      );
+      return;
+    }
     Navigator.of(context).pushReplacement(
       MaterialPageRoute<void>(
         builder: (_) => AplicativoPrincipalGlobeex(
-          nomeUsuario: comoGoogle ? 'Larissa Fernandes' : 'Visitante GLOBEEX',
-          emailUsuario: comoGoogle
-              ? 'larissa@globeex.app'
-              : 'visitante@globeex.app',
-          telefoneUsuario: comoGoogle ? '+55 (11) 99876-5432' : '',
-          seloConta: comoGoogle ? 'Conta Verificada' : 'Acesso Rápido',
+          nomeUsuario: visitante ? 'Visitante GLOBEEX' : email.split('@').first,
+          emailUsuario: visitante ? 'visitante@globeex.app' : email,
+          telefoneUsuario: '',
+          seloConta: visitante ? 'Acesso de visitante' : 'Conta GLOBEEX',
         ),
       ),
     );
@@ -798,106 +820,126 @@ class TelaBoasVindasGlobeex extends StatelessWidget {
     return Scaffold(
       body: CenarioAereoSuave(
         escuro: false,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Padding(
-                padding: EdgeInsets.only(top: 12),
-                child: LogoGlobeex(claro: false, tamanho: 66),
-              ),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(24),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.95),
-                  borderRadius: BorderRadius.circular(26),
-                  border: Border.all(color: CoresGlobeex.bordaAzul),
-                  boxShadow: [
-                    BoxShadow(
-                      color: CoresGlobeex.azulPrincipal.withValues(alpha: 0.10),
-                      blurRadius: 24,
-                      offset: const Offset(0, 10),
+        child: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const LogoGlobeex(claro: false, tamanho: 66),
+                  const SizedBox(height: 30),
+                  Container(
+                    width: double.infinity,
+                    constraints: const BoxConstraints(maxWidth: 440),
+                    padding: const EdgeInsets.all(24),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(28),
+                      border: Border.all(color: CoresGlobeex.bordaAzul),
+                      boxShadow: [
+                        BoxShadow(
+                          color: CoresGlobeex.azulPrincipal.withValues(alpha: 0.12),
+                          blurRadius: 28,
+                          offset: const Offset(0, 12),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-                child: Column(
-                  children: [
-                    const Text(
-                      'Bem-vindo(a)!',
-                      style: TextStyle(
-                        color: CoresGlobeex.azulEscuro,
-                        fontSize: 24,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    const Text(
-                      'Escolha como deseja acessar sua conta',
-                      style: TextStyle(
-                        color: CoresGlobeex.textoCinza,
-                        fontSize: 13.5,
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton.icon(
-                        onPressed: () => _entrar(context, comoGoogle: true),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: CoresGlobeex.azulPrincipal,
-                          foregroundColor: Colors.white,
-                          elevation: 0,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const Text(
+                          'Sua próxima entrega começa aqui.',
+                          style: TextStyle(
+                            color: CoresGlobeex.azulEscuro,
+                            fontSize: 23,
+                            fontWeight: FontWeight.w900,
+                            height: 1.15,
                           ),
                         ),
-                        icon: const Icon(
-                          Icons.g_mobiledata_rounded,
-                          color: Colors.white,
-                          size: 28,
+                        const SizedBox(height: 7),
+                        const Text(
+                          'Entre na sua conta GLOBEEX com e-mail e senha.',
+                          style: TextStyle(color: CoresGlobeex.textoCinza, fontSize: 13),
                         ),
-                        label: const Text(
-                          'Continuar com Google',
-                          style: TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    SizedBox(
-                      width: double.infinity,
-                      child: OutlinedButton.icon(
-                        onPressed: () => _entrar(context, comoGoogle: false),
-                        style: OutlinedButton.styleFrom(
-                          backgroundColor: CoresGlobeex.fundoGelo,
-                          foregroundColor: CoresGlobeex.azulEscuro,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          side: const BorderSide(color: CoresGlobeex.bordaAzul),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
+                        const SizedBox(height: 24),
+                        const Text('E-mail', style: TextStyle(fontWeight: FontWeight.w700, color: CoresGlobeex.azulEscuro)),
+                        const SizedBox(height: 8),
+                        TextField(
+                          controller: _emailController,
+                          keyboardType: TextInputType.emailAddress,
+                          textInputAction: TextInputAction.next,
+                          decoration: InputDecoration(
+                            hintText: 'seuemail@exemplo.com',
+                            prefixIcon: const Icon(Icons.mail_outline_rounded),
+                            filled: true,
+                            fillColor: CoresGlobeex.fundoGelo,
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
                           ),
                         ),
-                        icon: const Icon(Icons.person_outline_rounded, size: 20),
-                        label: const Text(
-                          'Continuar como visitante',
-                          style: TextStyle(fontWeight: FontWeight.w700),
+                        const SizedBox(height: 16),
+                        const Text('Senha', style: TextStyle(fontWeight: FontWeight.w700, color: CoresGlobeex.azulEscuro)),
+                        const SizedBox(height: 8),
+                        TextField(
+                          controller: _senhaController,
+                          obscureText: !_mostrarSenha,
+                          textInputAction: TextInputAction.done,
+                          onSubmitted: (_) => _entrar(),
+                          decoration: InputDecoration(
+                            hintText: 'Mínimo de 6 caracteres',
+                            prefixIcon: const Icon(Icons.lock_outline_rounded),
+                            suffixIcon: IconButton(
+                              onPressed: () => setState(() => _mostrarSenha = !_mostrarSenha),
+                              icon: Icon(_mostrarSenha ? Icons.visibility_off_outlined : Icons.visibility_outlined),
+                            ),
+                            filled: true,
+                            fillColor: CoresGlobeex.fundoGelo,
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+                          ),
                         ),
-                      ),
+                        const SizedBox(height: 22),
+                        SizedBox(
+                          height: 52,
+                          child: ElevatedButton(
+                            onPressed: _entrar,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: CoresGlobeex.azulPrincipal,
+                              foregroundColor: Colors.white,
+                              elevation: 0,
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                            ),
+                            child: const Text('Entrar na GLOBEEX', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        OutlinedButton.icon(
+                          onPressed: () => _entrar(visitante: true),
+                          icon: const Icon(Icons.person_outline_rounded),
+                          label: const Text('Explorar como visitante'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: CoresGlobeex.azulEscuro,
+                            side: const BorderSide(color: CoresGlobeex.bordaAzul),
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        const Text(
+                          'Acesso demonstrativo: a autenticação real precisa ser conectada ao serviço de contas.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: CoresGlobeex.textoCinza, fontSize: 10.5, height: 1.4),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(height: 22),
+                  const Text(
+                    'GLOBEEX • Logística Nacional e Internacional',
+                    style: TextStyle(color: CoresGlobeex.azulMarinho, fontSize: 11.5, fontWeight: FontWeight.w600),
+                  ),
+                ],
               ),
-              const Text(
-                'GLOBEEX • Logística Nacional e Internacional',
-                style: TextStyle(
-                  color: CoresGlobeex.azulMarinho,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -1358,7 +1400,7 @@ class _AplicativoPrincipalGlobeexState
                 Icons.account_balance_wallet_rounded,
                 color: CoresGlobeex.azulPrincipal,
               ),
-              label: 'Carteira',
+              label: 'Atividade',
             ),
             NavigationDestination(
               icon: Icon(Icons.person_outline_rounded),
@@ -1644,15 +1686,6 @@ class _AbaInicioGlobeexState extends State<AbaInicioGlobeex> {
                   rotulo: 'Carro',
                   aoTocar: () =>
                       widget.aoSelecionarModalidade(ModalidadeTransporte.carro),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _AtalhoModalidade(
-                  icone: Icons.local_shipping_rounded,
-                  rotulo: 'Caminhão',
-                  aoTocar: () => widget
-                      .aoSelecionarModalidade(ModalidadeTransporte.caminhao),
                 ),
               ),
               const SizedBox(width: 8),
