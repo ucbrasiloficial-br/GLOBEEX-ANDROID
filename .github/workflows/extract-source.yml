@@ -1,0 +1,56 @@
+name: Extrair código-fonte GLOBEEX para a raiz
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar repositório
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: true
+
+      - name: Extrair projeto Flutter
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          zips=(*GLOBEEX*.zip *globeex*.zip)
+          if [ ${#zips[@]} -eq 0 ]; then
+            echo "Nenhum ZIP GLOBEEX encontrado na raiz."
+            exit 1
+          fi
+          ultimo_zip=$(ls -t "${zips[@]}" | head -n 1)
+          mkdir -p .tmp_extract
+          unzip -o "$ultimo_zip" -d .tmp_extract
+          pubspec_path=$(find .tmp_extract -maxdepth 5 -type f -name pubspec.yaml | head -n 1)
+          if [ -z "$pubspec_path" ]; then
+            echo "pubspec.yaml não encontrado no ZIP."
+            exit 1
+          fi
+          origem_dir=$(dirname "$pubspec_path")
+          echo "Projeto encontrado em: $origem_dir"
+          rsync -a --exclude='.github/' "$origem_dir/" ./
+          test -f pubspec.yaml
+          test -f lib/main.dart
+          rm -rf .tmp_extract
+
+      - name: Salvar arquivos extraídos no GitHub
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Os arquivos já estão atualizados na raiz."
+          else
+            git commit -m "Extrai código-fonte Flutter GLOBEEX para a raiz [skip ci]"
+            git push origin HEAD:main
+          fi
