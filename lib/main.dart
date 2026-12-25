@@ -1535,34 +1535,29 @@ class _AbaInicioGlobeexState extends State<AbaInicioGlobeex> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  PopupMenuButton<String>(
-                    icon: const Icon(
-                      Icons.menu_rounded,
-                      color: CoresGlobeex.azulEscuro,
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.72),
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: Colors.white),
                     ),
-                    onSelected: (valor) {
-                      if (valor == 'calculadora') {
-                        widget.aoAbrirCalculadora();
-                      } else if (valor == 'internacional') {
-                        widget.aoAbrirInternacional();
-                      } else if (valor == 'entregas') {
-                        widget.aoVerTodasEntregas();
-                      }
-                    },
-                    itemBuilder: (_) => const [
-                      PopupMenuItem(
-                        value: 'calculadora',
-                        child: Text('Calculadora de Frete'),
-                      ),
-                      PopupMenuItem(
-                        value: 'internacional',
-                        child: Text('Entrega Internacional'),
-                      ),
-                      PopupMenuItem(
-                        value: 'entregas',
-                        child: Text('Minhas Entregas'),
-                      ),
-                    ],
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.public_rounded, size: 15, color: CoresGlobeex.azulPrincipal),
+                        SizedBox(width: 5),
+                        Text(
+                          'BRASIL + MUNDO',
+                          style: TextStyle(
+                            color: CoresGlobeex.azulMarinho,
+                            fontSize: 9,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 0.5,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                   const Text(
                     'GLOBEEX',
