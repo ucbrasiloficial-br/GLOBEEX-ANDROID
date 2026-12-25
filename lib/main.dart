@@ -1843,7 +1843,100 @@ class _AbaInicioGlobeexState extends State<AbaInicioGlobeex> {
             ),
           ),
         ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(18, 0, 18, 10),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text('Explore a GLOBEEX', style: TextStyle(color: CoresGlobeex.azulEscuro, fontSize: 16, fontWeight: FontWeight.w900)),
+              TextButton(onPressed: widget.aoAbrirCalculadora, child: const Text('Simular envio')),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
+          child: Row(
+            children: [
+              Expanded(child: _CartaoExplorarGlobeex(
+                icone: Icons.calculate_rounded,
+                titulo: 'Calcular frete',
+                descricao: 'Veja opções e valores',
+                cor: Color(0xFFE7F1FF),
+                aoTocar: widget.aoAbrirCalculadora,
+              )),
+              const SizedBox(width: 10),
+              Expanded(child: _CartaoExplorarGlobeex(
+                icone: Icons.public_rounded,
+                titulo: 'Envio global',
+                descricao: 'Brasil e exterior',
+                cor: Color(0xFFE5F7FF),
+                aoTocar: widget.aoAbrirInternacional,
+              )),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(18, 0, 18, 28),
+          child: Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: CoresGlobeex.bordaAzul),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.support_agent_rounded, color: CoresGlobeex.azulPrincipal, size: 30),
+                const SizedBox(width: 12),
+                const Expanded(child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Precisa de ajuda?', style: TextStyle(color: CoresGlobeex.azulEscuro, fontWeight: FontWeight.w900, fontSize: 13)),
+                    SizedBox(height: 3),
+                    Text('Nossa central está aqui para orientar você.', style: TextStyle(color: CoresGlobeex.textoCinza, fontSize: 10.5)),
+                  ],
+                )),
+                IconButton(
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const TelaCentralAjudaGlobeex())),
+                  icon: const Icon(Icons.arrow_forward_rounded, color: CoresGlobeex.azulPrincipal),
+                ),
+              ],
+            ),
+          ),
+        ),
       ],
+    );
+  }
+}
+
+class _CartaoExplorarGlobeex extends StatelessWidget {
+  final IconData icone;
+  final String titulo;
+  final String descricao;
+  final Color cor;
+  final VoidCallback aoTocar;
+  const _CartaoExplorarGlobeex({required this.icone, required this.titulo, required this.descricao, required this.cor, required this.aoTocar});
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(17),
+      child: InkWell(
+        onTap: aoTocar,
+        borderRadius: BorderRadius.circular(17),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(17), border: Border.all(color: CoresGlobeex.bordaAzul)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Container(width: 40, height: 40, decoration: BoxDecoration(color: cor, borderRadius: BorderRadius.circular(12)), child: Icon(icone, color: CoresGlobeex.azulPrincipal)),
+            const SizedBox(height: 11),
+            Text(titulo, style: const TextStyle(color: CoresGlobeex.azulEscuro, fontWeight: FontWeight.w900, fontSize: 12)),
+            const SizedBox(height: 4),
+            Text(descricao, style: const TextStyle(color: CoresGlobeex.textoCinza, fontSize: 10)),
+          ]),
+        ),
+      ),
     );
   }
 }
