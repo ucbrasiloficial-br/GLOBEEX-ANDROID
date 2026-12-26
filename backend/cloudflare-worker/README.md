@@ -1,43 +1,40 @@
-# GLOBEEX — API de passagens rodoviárias
+# GLOBEEX — pesquisa rodoviária e catálogo público
 
-Este Worker é a camada intermediária entre o aplicativo Flutter e a API Nexus da Buser. As credenciais da transportadora nunca devem ser colocadas no aplicativo nem versionadas no GitHub.
+## Catálogo público ANTT
 
-## Estado atual
+O projeto agora possui um importador automático dos arquivos públicos de horários da ANTT.
 
-- Rotas de consulta preparadas: origens, destinos e pesquisa de corridas.
-- Sem credenciais: responde `503 PROVIDER_NOT_CONFIGURED`.
-- Não bloqueia poltronas, não confirma vendas, não cobra e não emite bilhetes.
-- Não há dados fictícios apresentados como viagens reais.
+- Script: `scripts/sync_antt.py`
+- Workflow: `.github/workflows/sync-antt-public-data.yml`
+- Saída: `backend/cloudflare-worker/public/antt-horarios.json`
+- Atualização: execução diária pelo GitHub Actions e execução manual pelo botão **Run workflow**.
+- Fonte: catálogo oficial CKAN da ANTT, selecionando o CSV de horários mais recente disponível.
 
-## Configuração local / homologação
+O aplicativo possui uma pesquisa por cidade de origem, destino e data que consulta:
 
-1. Crie um Worker no Cloudflare e faça deploy desta pasta.
-2. Configure os segredos fornecidos pela Buser:
+`GET /api/v1/public/bus/search?origin=Manaus&destination=Boa%20Vista&date=2026-12-26`
+
+O resultado mostra empresa, linha, prefixo, tipo de veículo e horário cadastrado, com aviso explícito de que o dado é público e não confirma a operação.
+
+## Limites dos dados públicos
+
+Os CSVs da ANTT incluem empresa, CNPJ, prefixo, descrição da linha, veículo, sentido, horário, dias da semana e meses de operação. Eles **não incluem** tarifa atual, mapa de poltronas, inventário em tempo real, bloqueio de assento, reserva, pagamento ou emissão de bilhete.
+
+Portanto, este catálogo permite construir pesquisa e descoberta de linhas sem depender de API comercial. Não permite vender uma passagem ou afirmar que uma poltrona está livre. Para isso, é necessário que a transportadora disponibilize o inventário e aceite a emissão por um canal autorizado.
+
+## Publicar o Worker
+
+O `wrangler.toml` configura `public/` como assets estáticos do Worker. Após o workflow gerar o JSON, publique:
 
 ```bash
-npx wrangler secret put BUSER_BASE_URL
-npx wrangler secret put BUSER_USERNAME
-npx wrangler secret put BUSER_PASSWORD
-npx wrangler secret put BUSER_TENANT_ID
+cd backend/cloudflare-worker
+npx wrangler deploy
 ```
 
-3. Use a URL do Worker no Flutter:
+## Integração comercial opcional
 
-```bash
-flutter build apk --release --dart-define=GLOBEEX_TICKETS_API=https://SEU-WORKER.workers.dev
-```
-
-## Endpoints do aplicativo
-
-- `GET /health`
-- `GET /api/v1/tickets/origins`
-- `GET /api/v1/tickets/destinations?originId=...`
-- `POST /api/v1/tickets/search` com `originId`, `destinationId` e `date` (YYYY-MM-DD).
+As rotas Nexus existentes continuam separadas e exigem credenciais de homologação. As credenciais devem ser armazenadas como secrets no Cloudflare, nunca no aplicativo nem no Git.
 
 ## Segurança antes de produção
 
-O Worker ainda precisa de autenticação de usuário (validar o Firebase ID token), limites de requisição por usuário e logs sem dados pessoais antes de ser exposto publicamente. CORS não é mecanismo de autenticação. Não publique com credenciais de homologação em produção.
-
-## Fluxo comercial pendente
-
-Depois da aprovação do parceiro, implementar e testar o ciclo completo de mapa de assentos (quando suportado), bloqueio, validação do bloqueio, checkout de pagamento, confirmação de venda, consulta do bilhete e cancelamento. A confirmação da passagem deve ocorrer somente após o provedor e o pagamento retornarem sucesso.
+O Worker ainda precisa de autenticação de usuário (validar Firebase ID token), limites de requisição por usuário e logs sem dados pessoais antes de ser exposto publicamente. CORS não é autenticação.
