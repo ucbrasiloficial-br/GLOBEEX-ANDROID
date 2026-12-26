@@ -1,0 +1,6 @@
+name = "globeex-tickets-api"
+main = "src/index.js"
+compatibility_date = "2026-12-25"
+
+[vars]
+# Keep provider credentials out of this file. Configure them with wrangler secret.
