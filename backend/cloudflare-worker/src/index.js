@@ -68,6 +68,43 @@ export default {
       });
     }
 
+    // Catálogo público ANTT: pesquisa informativa, sem preço ou inventário de assentos.
+    if (url.pathname === "/api/v1/public/bus/search" && request.method === "GET") {
+      if (!env.ASSETS) {
+        return json({ ok: false, message: "Catálogo público ainda não foi publicado." }, 503);
+      }
+      const origin = (url.searchParams.get("origin") || "").trim().toLocaleLowerCase("pt-BR");
+      const destination = (url.searchParams.get("destination") || "").trim().toLocaleLowerCase("pt-BR");
+      const date = url.searchParams.get("date") || "";
+      if (!origin || !destination || !/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) {
+        return json({ ok: false, message: "Informe origem, destino e data (AAAA-MM-DD)." }, 400);
+      }
+      const assetResponse = await env.ASSETS.fetch(new Request(new URL("/antt-horarios.json", request.url)));
+      if (!assetResponse.ok) return json({ ok: false, message: "Catálogo ANTT indisponível." }, 503);
+      const catalog = await assetResponse.json();
+      const [year, month, day] = date.split("-").map(Number);
+      const weekday = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+      const weekdayFields = ["domingo", "segunda_feira", "terca_feira", "quarta_feira", "quinta_feira", "sexta_feira", "sabado"];
+      const monthFields = ["janeiro", "fevereiro", "marco", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+      const matches = (catalog.trips || []).filter((trip) => {
+        const route = (trip.route || "").toLocaleLowerCase("pt-BR");
+        const weekdayValue = String(trip.weekdays?.[weekdayFields[weekday]] || "").toLowerCase();
+        const monthValue = String(trip.months?.[monthFields[month - 1]] || "").toLowerCase();
+        const activeWeekday = ["s", "sim", "1", "true", "x"].includes(weekdayValue);
+        const activeMonth = ["s", "sim", "1", "true", "x"].includes(monthValue);
+        return route.includes(origin) && route.includes(destination) && activeWeekday && activeMonth;
+      }).slice(0, 100);
+      return json({
+        ok: true,
+        source: catalog.source,
+        dataset: catalog.dataset,
+        syncedAt: catalog.syncedAt,
+        notice: catalog.notice,
+        count: matches.length,
+        data: matches,
+      });
+    }
+
     if (!url.pathname.startsWith("/api/v1/tickets/")) {
       return json({ ok: false, message: "Rota não encontrada." }, 404);
     }
