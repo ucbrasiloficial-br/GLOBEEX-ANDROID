@@ -7,6 +7,10 @@ const String _ticketsApiBaseUrl = String.fromEnvironment(
   'GLOBEEX_TICKETS_API',
   defaultValue: '',
 );
+const bool _providerIntegrationEnabled = bool.fromEnvironment(
+  'GLOBEEX_PROVIDER_MODE',
+  defaultValue: false,
+);
 
 class _TicketPlace {
   final String id;
@@ -233,7 +237,7 @@ class _TelaPassagensOnibusGlobeexState
   void initState() {
     super.initState();
     _api = _TicketsApi(_ticketsApiBaseUrl);
-    if (_api.isConfigured) _loadOrigins();
+    if (_api.isConfigured && _providerIntegrationEnabled) _loadOrigins();
   }
 
   @override
@@ -380,7 +384,13 @@ class _TelaPassagensOnibusGlobeexState
             ),
           ),
           const SizedBox(height: 16),
-          if (!_api.isConfigured) ...[
+          if (!_api.isConfigured)
+            _notice(
+              icon: Icons.cloud_off_rounded,
+              title: 'Catálogo aguardando publicação',
+              message: 'A pesquisa pública será ativada quando o backend GLOBEEX estiver publicado e o catálogo ANTT tiver sido sincronizado.',
+            ),
+          if (_api.isConfigured && !_providerIntegrationEnabled) ...[
             Container(
               padding: const EdgeInsets.all(17),
               decoration: BoxDecoration(
@@ -450,7 +460,7 @@ class _TelaPassagensOnibusGlobeexState
             ],
           ],
 
-          if (_api.isConfigured) ...[
+          if (_api.isConfigured && _providerIntegrationEnabled) ...[
             Form(
               key: _formKey,
               child: Container(
