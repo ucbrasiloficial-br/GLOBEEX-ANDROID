@@ -611,7 +611,7 @@ class _TelaPassagensOnibusGlobeexState
             Expanded(child: _time(trip.arrival, 'CHEGADA', navy)),
             Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
               const Text('A PARTIR DE', style: TextStyle(fontSize: 9, color: Colors.grey, fontWeight: FontWeight.w800)),
-              Text('R$ ${trip.price.toStringAsFixed(2).replaceAll('.', ',')}', style: TextStyle(color: blue, fontWeight: FontWeight.w900, fontSize: 17)),
+              Text("R$ ${trip.price.toStringAsFixed(2).replaceAll('.', ',')}", style: TextStyle(color: blue, fontWeight: FontWeight.w900, fontSize: 17)),
             ]),
           ]),
           const SizedBox(height: 12),
