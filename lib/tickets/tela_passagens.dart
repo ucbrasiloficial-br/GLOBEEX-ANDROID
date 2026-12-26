@@ -58,6 +58,33 @@ class _BusTrip {
   }
 }
 
+class _PublicBusTrip {
+  final String company;
+  final String route;
+  final String prefix;
+  final String vehicle;
+  final String time;
+  final String direction;
+
+  const _PublicBusTrip({
+    required this.company,
+    required this.route,
+    required this.prefix,
+    required this.vehicle,
+    required this.time,
+    required this.direction,
+  });
+
+  factory _PublicBusTrip.fromJson(Map<String, dynamic> json) => _PublicBusTrip(
+    company: (json['company'] ?? 'Empresa não identificada').toString(),
+    route: (json['route'] ?? '').toString(),
+    prefix: (json['prefix'] ?? '').toString(),
+    vehicle: (json['vehicle'] ?? 'Não informado').toString(),
+    time: (json['time'] ?? 'Horário não informado').toString(),
+    direction: (json['direction'] ?? '').toString(),
+  );
+}
+
 class _TicketsApi {
   final String baseUrl;
   final HttpClient _client = HttpClient()
@@ -129,6 +156,23 @@ class _TicketsApi {
         .toList();
   }
 
+  Future<List<_PublicBusTrip>> publicSearch({
+    required String origin,
+    required String destination,
+    required DateTime date,
+  }) async {
+    final query = Uri(queryParameters: {
+      'origin': origin,
+      'destination': destination,
+      'date': '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}',
+    }).query;
+    final result = await _request('/api/v1/public/bus/search?$query');
+    final rows = _firstList(result, const ['data', 'items', 'results']);
+    return rows.whereType<Map>()
+        .map((item) => _PublicBusTrip.fromJson(Map<String, dynamic>.from(item)))
+        .toList();
+  }
+
   List<_TicketPlace> _places(dynamic data) {
     final rows = _firstList(data, const ['localidades', 'origens', 'destinos', 'items', 'results']);
     return rows.whereType<Map>().map((item) {
@@ -173,6 +217,9 @@ class _TelaPassagensOnibusGlobeexState
   List<_TicketPlace> _origins = [];
   List<_TicketPlace> _destinations = [];
   List<_BusTrip> _trips = [];
+  final TextEditingController _publicOrigin = TextEditingController();
+  final TextEditingController _publicDestination = TextEditingController();
+  List<_PublicBusTrip> _publicTrips = [];
   _TicketPlace? _origin;
   _TicketPlace? _destination;
   DateTime _date = DateTime.now().add(const Duration(days: 1));
@@ -192,6 +239,8 @@ class _TelaPassagensOnibusGlobeexState
   @override
   void dispose() {
     _api.close();
+    _publicOrigin.dispose();
+    _publicDestination.dispose();
     super.dispose();
   }
 
@@ -262,6 +311,33 @@ class _TelaPassagensOnibusGlobeexState
     }
   }
 
+  Future<void> _searchPublicTrips() async {
+    final origin = _publicOrigin.text.trim();
+    final destination = _publicDestination.text.trim();
+    if (origin.isEmpty || destination.isEmpty) {
+      setState(() => _error = 'Informe a cidade de origem e a cidade de destino.');
+      return;
+    }
+    setState(() {
+      _searching = true;
+      _searched = true;
+      _publicTrips = [];
+      _error = null;
+    });
+    try {
+      final trips = await _api.publicSearch(
+        origin: origin,
+        destination: destination,
+        date: _date,
+      );
+      if (mounted) setState(() => _publicTrips = trips);
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString().replaceFirst('Exception: ', ''));
+    } finally {
+      if (mounted) setState(() => _searching = false);
+    }
+  }
+
   String _dateLabel(DateTime value) =>
       '${value.day.toString().padLeft(2, '0')}/${value.month.toString().padLeft(2, '0')}/${value.year}';
 
@@ -304,12 +380,76 @@ class _TelaPassagensOnibusGlobeexState
             ),
           ),
           const SizedBox(height: 16),
-          if (!_api.isConfigured)
-            _notice(
-              icon: Icons.link_off_rounded,
-              title: 'Integração em preparação',
-              message: 'A tela já está estruturada. As buscas reais serão ativadas após a liberação das credenciais de homologação da transportadora e a publicação do backend seguro.',
+          if (!_api.isConfigured) ...[
+            Container(
+              padding: const EdgeInsets.all(17),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: const Color(0xFFD6E5FA)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('PESQUISA NACIONAL', style: TextStyle(fontSize: 10, color: Color(0xFF718096), fontWeight: FontWeight.w800, letterSpacing: 1)),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _publicOrigin,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: const InputDecoration(prefixIcon: Icon(Icons.trip_origin_rounded), labelText: 'Cidade de origem', hintText: 'Ex.: Manaus', border: OutlineInputBorder()),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _publicDestination,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: const InputDecoration(prefixIcon: Icon(Icons.location_on_outlined), labelText: 'Cidade de destino', hintText: 'Ex.: Boa Vista', border: OutlineInputBorder()),
+                  ),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      final chosen = await showDatePicker(
+                        context: context,
+                        initialDate: _date,
+                        firstDate: DateTime.now(),
+                        lastDate: DateTime.now().add(const Duration(days: 365)),
+                      );
+                      if (chosen != null) setState(() => _date = chosen);
+                    },
+                    icon: const Icon(Icons.calendar_month_rounded),
+                    label: Text('Data: ${_dateLabel(_date)}'),
+                    style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                  ),
+                  const SizedBox(height: 14),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: _searching ? null : _searchPublicTrips,
+                      icon: _searching
+                          ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                          : const Icon(Icons.search_rounded),
+                      label: Text(_searching ? 'Consultando catálogo...' : 'Pesquisar horários públicos'),
+                      style: FilledButton.styleFrom(backgroundColor: blue, minimumSize: const Size.fromHeight(52)),
+                    ),
+                  ),
+                ],
+              ),
             ),
+            if (_error != null) ...[
+              const SizedBox(height: 12),
+              _notice(icon: Icons.info_outline_rounded, title: 'Atenção', message: _error!),
+            ],
+            if (_searched && !_searching && _error == null && _publicTrips.isEmpty)
+              _notice(icon: Icons.event_busy_rounded, title: 'Nenhum horário cadastrado encontrado', message: 'Não encontramos correspondência no catálogo público para essa rota e data. Isso não significa que não existam viagens comerciais.'),
+            if (_publicTrips.isNotEmpty) ...[
+              const SizedBox(height: 18),
+              Text('${_publicTrips.length} horários cadastrados', style: const TextStyle(color: navy, fontSize: 17, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 5),
+              const Text('Fonte: ANTT — dados públicos. Consulte a empresa para confirmar a operação.', style: TextStyle(color: Color(0xFF64748B), fontSize: 11)),
+              const SizedBox(height: 10),
+              ..._publicTrips.map((trip) => _publicTripCard(trip, blue, navy, pale)),
+            ],
+          ],
+
           if (_api.isConfigured) ...[
             Form(
               key: _formKey,
@@ -394,6 +534,48 @@ class _TelaPassagensOnibusGlobeexState
             icon: Icons.verified_user_outlined,
             title: 'Compra protegida',
             message: 'A emissão de bilhetes e o pagamento só serão habilitados depois da homologação comercial e dos testes de venda com a transportadora. Nenhuma passagem será cobrada ou emitida nesta etapa.',
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _publicTripCard(_PublicBusTrip trip, Color blue, Color navy, Color pale) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 11),
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFD6E5FA)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(trip.company, style: TextStyle(color: navy, fontWeight: FontWeight.w900, fontSize: 15)),
+          const SizedBox(height: 7),
+          Text(trip.route, style: TextStyle(color: navy, fontWeight: FontWeight.w700, fontSize: 13)),
+          const SizedBox(height: 9),
+          Row(children: [
+            Icon(Icons.schedule_rounded, color: blue, size: 17),
+            const SizedBox(width: 6),
+            Text(trip.time, style: TextStyle(color: blue, fontWeight: FontWeight.w900, fontSize: 18)),
+            const Spacer(),
+            if (trip.vehicle.isNotEmpty) Text(trip.vehicle, style: const TextStyle(color: Color(0xFF64748B), fontSize: 10)),
+          ]),
+          if (trip.prefix.isNotEmpty) ...[
+            const SizedBox(height: 5),
+            Text('Prefixo: ${trip.prefix}', style: const TextStyle(color: Color(0xFF64748B), fontSize: 10)),
+          ],
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.all(9),
+            decoration: BoxDecoration(color: pale, borderRadius: BorderRadius.circular(10)),
+            child: const Row(children: [
+              Icon(Icons.info_outline_rounded, color: Color(0xFF0756B9), size: 15),
+              SizedBox(width: 6),
+              Expanded(child: Text('Horário cadastrado na ANTT. Preço, operação e poltronas não são confirmados por este dado.', style: TextStyle(color: Color(0xFF31557F), fontSize: 10, height: 1.35))),
+            ]),
           ),
         ],
       ),
