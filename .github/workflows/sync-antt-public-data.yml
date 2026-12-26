@@ -1,6 +1,10 @@
 name: Atualizar catálogo público ANTT
 
 on:
+  push:
+    paths:
+      - "scripts/sync_antt.py"
+      - ".github/workflows/sync-antt-public-data.yml"
   schedule:
     - cron: "23 7 * * *"
   workflow_dispatch:
