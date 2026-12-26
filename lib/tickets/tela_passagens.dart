@@ -352,7 +352,6 @@ class _TelaPassagensOnibusGlobeexState
                           initialDate: _date,
                           firstDate: DateTime.now(),
                           lastDate: DateTime.now().add(const Duration(days: 365)),
-                          locale: const Locale('pt', 'BR'),
                         );
                         if (chosen != null) setState(() => _date = chosen);
                       },
