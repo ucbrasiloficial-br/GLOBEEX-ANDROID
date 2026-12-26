@@ -607,7 +607,7 @@ class _TelaPassagensOnibusGlobeexState
           const SizedBox(height: 15),
           Row(children: [
             Expanded(child: _time(trip.departure, 'SAÍDA', navy)),
-            const Icon(Icons.trending_flat_rounded, color: blue, size: 25),
+            Icon(Icons.trending_flat_rounded, color: blue, size: 25),
             Expanded(child: _time(trip.arrival, 'CHEGADA', navy)),
             Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
               const Text('A PARTIR DE', style: TextStyle(fontSize: 9, color: Colors.grey, fontWeight: FontWeight.w800)),
