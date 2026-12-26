@@ -3,6 +3,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'tickets/tela_passagens.dart';
+
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const GlobeexApp());
@@ -1171,6 +1173,14 @@ class _AplicativoPrincipalGlobeexState
     );
   }
 
+  void _abrirPassagensOnibus() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => const TelaPassagensOnibusGlobeex(),
+      ),
+    );
+  }
+
   void _abrirCentralAjuda() {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -1235,6 +1245,7 @@ class _AplicativoPrincipalGlobeexState
         aoVerTodasEntregas: () => setState(() => _abaAtual = 1),
         aoAbrirPerfil: () => setState(() => _abaAtual = 3),
         aoAbrirCarteira: () => setState(() => _abaAtual = 2),
+        aoAbrirPassagens: _abrirPassagensOnibus,
       ),
       AbaHistoricoEntregasGlobeex(
         pedidos: _pedidos,
@@ -1354,6 +1365,7 @@ class AbaInicioGlobeex extends StatefulWidget {
   final VoidCallback aoVerTodasEntregas;
   final VoidCallback aoAbrirPerfil;
   final VoidCallback aoAbrirCarteira;
+  final VoidCallback aoAbrirPassagens;
 
   const AbaInicioGlobeex({
     super.key,
@@ -1366,6 +1378,7 @@ class AbaInicioGlobeex extends StatefulWidget {
     required this.aoVerTodasEntregas,
     required this.aoAbrirPerfil,
     required this.aoAbrirCarteira,
+    required this.aoAbrirPassagens,
   });
 
   @override
@@ -1623,6 +1636,71 @@ class _AbaInicioGlobeexState extends State<AbaInicioGlobeex> {
           ),
         ),
         const SizedBox(height: 18),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(18, 16, 18, 0),
+          child: InkWell(
+            onTap: widget.aoAbrirPassagens,
+            borderRadius: BorderRadius.circular(18),
+            child: Container(
+              padding: const EdgeInsets.all(15),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: CoresGlobeex.bordaAzul),
+                boxShadow: [
+                  BoxShadow(
+                    color: CoresGlobeex.azulPrincipal.withValues(alpha: 0.06),
+                    blurRadius: 14,
+                    offset: const Offset(0, 5),
+                  ),
+                ],
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: CoresGlobeex.azulSuave,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: const Icon(
+                      Icons.directions_bus_rounded,
+                      color: CoresGlobeex.azulPrincipal,
+                      size: 25,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Passagens de ônibus',
+                          style: TextStyle(
+                            color: CoresGlobeex.azulEscuro,
+                            fontWeight: FontWeight.w900,
+                            fontSize: 14,
+                          ),
+                        ),
+                        SizedBox(height: 3),
+                        Text(
+                          'Pesquise viagens para todo o Brasil',
+                          style: TextStyle(
+                            color: CoresGlobeex.textoCinza,
+                            fontSize: 11,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(Icons.arrow_forward_ios_rounded,
+                      color: CoresGlobeex.azulPrincipal, size: 16),
+                ],
+              ),
+            ),
+          ),
+        ),
         SizedBox(
           height: 168,
           child: PageView.builder(
